@@ -1,0 +1,1356 @@
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AQ Monitor Dashboard</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; background: #f4f6f8; }
+    h1 { color: #333; }
+    .card { background: #fff; padding: 15px; margin: 10px 0; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    .value { font-size: 24px; font-weight: bold; color: #0066cc; }
+  </style>
+</head>
+<body>
+  <h1>🌍 Air Quality Dashboard</h1>
+
+  <div class="card">
+    <div>Temperature: <span class="value" id="temp">--</span> °C</div>
+  </div>
+  <div class="card">
+    <div>Pressure: <span class="value" id="pres">--</span> hPa</div>
+  </div>
+  <div class="card">
+    <div>MQ135 (raw): <span class="value" id="mqraw">--</span></div>
+  </div>
+  <div class="card">
+    <div>MQ135 (voltage): <span class="value" id="mqvolt">--</span> V</div>
+  </div>
+
+  <script>
+    async function fetchData() {
+      try {
+        let res = await fetch('/latest');
+        let data = await res.json();
+        document.getElementById('temp').innerText = data.temperature ?? '--';
+        document.getElementById('pres').innerText = data.pressure ?? '--';
+        document.getElementById('mqraw').innerText = data.mq135_raw ?? '--';
+        document.getElementById('mqvolt').innerText = data.mq135_voltage ?? '--';
+      } catch (e) {
+        console.error("Error fetching data:", e);
+      }
+    }
+    setInterval(fetchData, 2000);
+    fetchData();
+  </script>
+</body>
+</html> -->
+
+
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AEROGUARD - Advanced Air Quality Dashboard</title>
+    <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/luxon@3.0.4/build/global/luxon.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1.0.0"></script>
+    <style>
+        /* === Your CSS stays unchanged === */
+        :root {
+            --primary: #2c3e50;
+            --secondary: #3498db;
+            --accent: #2ecc71;
+            --warning: #e74c3c;
+            --light: #ecf0f1;
+            --dark: #2c3e50;
+            --gray: #7f8c8d;
+            --purple: #9b59b6;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #f5f7fa; color: var(--dark); line-height: 1.6; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        header { background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%); color: white; padding: 20px 0; border-radius: 10px; margin-bottom: 20px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15); }
+        .header-content { display: flex; justify-content: space-between; align-items: center; padding: 0 20px; }
+        .logo { display: flex; align-items: center; gap: 15px; }
+        .logo i { font-size: 2.8rem; color: var(--accent); }
+        .logo h1 { font-size: 2.5rem; font-weight: 800; letter-spacing: 0.5px; }
+        .tagline { font-size: 1.2rem; opacity: 0.9; margin-top: 5px; }
+        .header-info { text-align: right; }
+        .network-status { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 5px; font-size: 0.9rem; }
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; background-color: var(--accent); display: inline-block; }
+        .dashboard { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+        .card { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08); transition: transform 0.3s ease; }
+        .card:hover { transform: translateY(-5px); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding-bottom: 12px; border-bottom: 1px solid #eee; }
+        .card-title { font-size: 1.3rem; font-weight: 700; color: var(--primary); display: flex; align-items: center; gap: 10px; }
+        .main-card { grid-column: span 2; }
+        .full-card { grid-column: span 3; }
+        .stat { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 15px; }
+        .stat-value { font-size: 3rem; font-weight: 800; color: var(--secondary); margin: 10px 0; }
+        .stat-label { font-size: 1.1rem; color: var(--gray); margin-bottom: 5px; }
+        .stat-change { font-size: 1rem; margin-top: 5px; padding: 5px 12px; border-radius: 20px; background-color: #f8f9fa; }
+        .positive { color: var(--accent); background-color: rgba(46, 204, 113, 0.1); }
+        .negative { color: var(--warning); background-color: rgba(231, 76, 60, 0.1); }
+        .chart-container { height: 280px; margin-top: 15px; position: relative; }
+        .footer { text-align: center; margin-top: 30px; padding: 20px; color: var(--gray); font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <div class="header-content">
+                <div class="logo">
+                    <i class="fas fa-leaf"></i>
+                    <div>
+                        <h1>AEROGUARD</h1>
+                        <p class="tagline">AI + IoT + Blockchain for Sustainable Cities</p>
+                    </div>
+                </div>
+                <div class="header-info">
+                    <p><i class="fas fa-map-marker-alt"></i> Smart City District | Zone 5B</p>
+                    <div class="network-status">
+                        <span class="status-dot"></span>
+                        <span>All Systems Operational</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="dashboard">
+            AQI Card -->
+            <!-- <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <i class="fas fa-lungs"></i> Air Quality Index
+                    </h2>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="current-aqi">--</div>
+                    <div class="stat-label">Live AQI</div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="aqiChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>AEROGUARD &copy; 2023 | Live IoT + Blockchain AQI Monitoring</p>
+    </div>
+
+    <script>
+        let aqiChart;
+
+        document.addEventListener('DOMContentLoaded', function () {
+            initializeCharts();
+            startLiveDataUpdates();
+        });
+
+        async function fetchSensorData() {
+            try {
+                let res = await fetch('/latest');
+                let data = await res.json();
+                return data;
+            } catch (e) {
+                console.error("Error fetching ESP32 data:", e);
+                return null;
+            }
+        }
+
+        function calculateAQI(mq135_raw) {
+            if (!mq135_raw) return 0;
+            // Normalize MQ135 raw (0–4095) into AQI 0–300
+            return Math.min(300, Math.max(0, Math.round((mq135_raw / 4095) * 300)));
+        }
+
+        function initializeCharts() {
+            const ctx = document.getElementById('aqiChart').getContext('2d');
+            aqiChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'AQI',
+                        data: [],
+                        borderColor: '#3498db',
+                        backgroundColor: 'rgba(52, 152, 219, 0.2)',
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { title: { display: true, text: 'Time' } },
+                        y: { beginAtZero: true, max: 300, title: { display: true, text: 'AQI' } }
+                    }
+                }
+            });
+        }
+
+        function startLiveDataUpdates() {
+            setInterval(async () => {
+                const data = await fetchSensorData();
+                if (data && data.mq135_raw !== undefined) {
+                    const now = new Date().toLocaleTimeString();
+                    const aqiValue = calculateAQI(data.mq135_raw);
+
+                    document.getElementById('current-aqi').textContent = aqiValue;
+
+                    aqiChart.data.labels.push(now);
+                    aqiChart.data.datasets[0].data.push(aqiValue);
+
+                    if (aqiChart.data.labels.length > 20) {
+                        aqiChart.data.labels.shift();
+                        aqiChart.data.datasets[0].data.shift();
+                    }
+
+                    aqiChart.update();
+                }
+            }, 5000);
+        }
+    </script>
+</body>
+</html> --> 
+
+
+
+
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AEROGUARD - Advanced Air Quality Dashboard</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    /* keep your original styles */
+    body { font-family: 'Segoe UI', sans-serif; background: #f5f7fa; margin: 0; }
+    .container { max-width: 1400px; margin: auto; padding: 20px; }
+    header { background: linear-gradient(135deg,#2c3e50,#3498db); color: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; }
+    .header-content { display: flex; justify-content: space-between; align-items: center; }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo h1 { margin: 0; font-size: 2rem; }
+    .dashboard { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+    .card { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 5px 10px rgba(0,0,0,0.1); }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .map-container { height: 300px; background: #eef6ff; border-radius: 10px; position: relative; }
+    .map-point { position: absolute; width: 20px; height: 20px; border-radius: 50%; transform: translate(-50%,-50%); }
+    .good { background: #2ecc71; box-shadow: 0 0 8px #2ecc71; }
+    .moderate { background: #f39c12; box-shadow: 0 0 8px #f39c12; }
+    .poor { background: #e74c3c; box-shadow: 0 0 8px #e74c3c; }
+    .stat { text-align: center; }
+    .stat-value { font-size: 2.5rem; font-weight: bold; color: #3498db; }
+    .chart-container { height: 250px; }
+    footer { text-align: center; margin: 20px; color: #777; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="container">
+    <div class="header-content">
+      <div class="logo">
+        <i class="fas fa-leaf fa-2x" style="color:#2ecc71"></i>
+        <h1>AEROGUARD</h1>
+      </div>
+      <div>
+        <p><i class="fas fa-map-marker-alt"></i> Smart City District | Zone 5B</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <div class="dashboard"> -->
+    <!-- Left Side: Map -->
+    <!-- <div class="card">
+      <div class="card-header">
+        <h2><i class="fas fa-map-marked-alt"></i> Air Quality Monitoring Network</h2>
+      </div>
+      <div class="map-container" id="map"> -->
+        <!-- One live ESP32 sensor point -->
+        <!-- <div class="map-point" id="esp32-point" style="left:50%;top:50%;"></div>
+      </div>
+    </div> -->
+
+    <!-- Right Side: AQI -->
+    <!-- <div class="card">
+      <div class="card-header">
+        <h2><i class="fas fa-lungs"></i> Air Quality Index</h2>
+      </div>
+      <div class="stat">
+        <div class="stat-value" id="current-aqi">--</div>
+        <div>Live AQI</div>
+      </div>
+      <div class="chart-container">
+        <canvas id="aqiChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <p>AEROGUARD © 2023 | IoT + Blockchain for Sustainable Cities</p>
+</footer>
+
+<script>
+let aqiChart; -->
+
+<!-- // Convert MQ135 raw ADC value → AQI (demo formula) -->
+<!-- function calculateAQI(mq135_raw) {
+  if (!mq135_raw) return 0;
+  return Math.min(300, Math.max(0, Math.round((mq135_raw / 4095) * 300)));
+}
+
+async function fetchSensorData() {
+  try {
+    let res = await fetch('/all');//latest change pannu daa bunda
+    let data = await res.json();
+    return data;
+  } catch (e) {
+    console.error("Error fetching ESP32 data:", e);
+    return null;
+  }
+}
+
+function initChart() {
+  const ctx = document.getElementById('aqiChart').getContext('2d');
+  aqiChart = new Chart(ctx, {
+    type: 'line',
+    data: { labels: [], datasets: [{
+      label: 'AQI',
+      data: [],
+      borderColor: '#3498db',
+      backgroundColor: 'rgba(52,152,219,0.2)',
+      fill: true, tension:0.3
+    }]},
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { title: {display:true,text:'Time'} },
+        y: { beginAtZero:true, max:300, title:{display:true,text:'AQI'} }
+      }
+    }
+  });
+}
+
+function updateMap(aqi) {
+  const point = document.getElementById('esp32-point');
+  point.className = 'map-point'; // reset
+  if (aqi <= 50) point.classList.add('good');
+  else if (aqi <= 100) point.classList.add('moderate');
+  else point.classList.add('poor');
+}
+
+function startUpdates() {
+  setInterval(async () => {
+    const data = await fetchSensorData();
+    if (data && data.mq135_raw !== undefined) {
+      const now = new Date().toLocaleTimeString();
+      const aqiValue = calculateAQI(data.mq135_raw);
+
+      document.getElementById('current-aqi').textContent = aqiValue;
+      updateMap(aqiValue);
+
+      aqiChart.data.labels.push(now);
+      aqiChart.data.datasets[0].data.push(aqiValue);
+      if (aqiChart.data.labels.length > 20) {
+        aqiChart.data.labels.shift();
+        aqiChart.data.datasets[0].data.shift();
+      }
+      aqiChart.update();
+    }
+  }, 5000);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  initChart();
+  startUpdates();
+});
+</script>
+</body>
+</html> -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AEROGUARD - Air Quality Monitoring</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; background: #f5f7fa; margin: 0; }
+    .container { max-width: 1400px; margin: auto; padding: 20px; }
+    header { background: linear-gradient(135deg,#2c3e50,#3498db); color: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; }
+    .header-content { display: flex; justify-content: space-between; align-items: center; }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo h1 { margin: 0; font-size: 2rem; }
+    .dashboard { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+    .card { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 5px 10px rgba(0,0,0,0.1); }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .map-container { height: 400px; background: #eef6ff; border-radius: 10px; position: relative; }
+    .map-point { position: absolute; width: 22px; height: 22px; border-radius: 50%; transform: translate(-50%,-50%); cursor: pointer; }
+    .good { background: #2ecc71; box-shadow: 0 0 8px #2ecc71; }
+    .moderate { background: #f39c12; box-shadow: 0 0 8px #f39c12; }
+    .poor { background: #e74c3c; box-shadow: 0 0 8px #e74c3c; }
+    .stat { text-align: center; }
+    .stat-value { font-size: 2.5rem; font-weight: bold; color: #3498db; }
+    .chart-container { height: 250px; }
+    footer { text-align: center; margin: 20px; color: #777; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="container">
+    <div class="header-content">
+      <div class="logo">
+        <i class="fas fa-leaf fa-2x" style="color:#2ecc71"></i>
+        <h1>AEROGUARD</h1>
+      </div>
+      <div><p><i class="fas fa-map-marker-alt"></i> Smart City District</p></div>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <div class="dashboard">
+    <!-- Map -->
+    <!-- <div class="card">
+      <div class="card-header"><h2><i class="fas fa-map-marked-alt"></i> Air Quality Monitoring Network</h2></div>
+      <div class="map-container" id="map"></div>
+    </div>
+
+    <!-- AQI Chart -->
+    <!-- <div class="card">
+      <div class="card-header"><h2><i class="fas fa-lungs"></i> Air Quality Index</h2></div>
+      <div class="stat">
+        <div class="stat-value" id="current-aqi">--</div>
+        <div>Latest AQI (avg)</div>
+      </div>
+      <div class="chart-container"><canvas id="aqiChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<footer><p>AEROGUARD © 2023 | IoT + Blockchain for Sustainable Cities</p></footer>
+
+<script>
+let aqiChart; --> 
+
+<!-- // Convert MQ135 raw → AQI scale (demo only)
+function calcAQI(raw) {
+  if (!raw) return 0;
+  return Math.min(300, Math.max(0, Math.round((raw/4095)*300)));
+}
+
+// Fetch all devices data from backend
+async function fetchData() {
+  try {
+    let res = await fetch('/all');   // ✅ FIXED: now calls /all
+    return await res.json();
+  } catch (e) {
+    console.error("Fetch error:", e);
+    return {};
+  }
+}
+
+function initChart() {
+  const ctx = document.getElementById('aqiChart').getContext('2d');
+  aqiChart = new Chart(ctx, {
+    type: 'line',
+    data: { labels: [], datasets:[{ label:'Average AQI', data:[], borderColor:'#3498db', backgroundColor:'rgba(52,152,219,0.2)', fill:true, tension:0.3 }] },
+    options: { responsive:true, maintainAspectRatio:false, scales:{ y:{beginAtZero:true,max:300} } }
+  });
+}
+
+function updateMap(devices) {
+  const map = document.getElementById('map');
+  map.innerHTML = ""; // reset
+
+  let avgAqi = 0, count=0;
+  const positions = [
+    {left:"20%",top:"30%"},
+    {left:"50%",top:"50%"},
+    {left:"70%",top:"20%"},
+    {left:"30%",top:"70%"},
+    {left:"80%",top:"60%"}
+  ];
+
+  Object.values(devices).forEach((dev,idx)=>{
+    const aqi = calcAQI(dev.mq135_raw);
+    avgAqi += aqi; count++;
+
+    const pt = document.createElement("div");
+    pt.className = "map-point";
+    if (aqi<=50) pt.classList.add("good");
+    else if (aqi<=100) pt.classList.add("moderate");
+    else pt.classList.add("poor");
+
+    pt.style.left = positions[idx%positions.length].left;
+    pt.style.top = positions[idx%positions.length].top;
+     pt.title = `${dev.id}\nAQI:${aqi}\nT:${dev.temperature?.toFixed(1)}°C P:${dev.pressure?.toFixed(1)}hPa`;
+
+    map.appendChild(pt);
+  });
+
+  if (count>0) {
+    const avg = Math.round(avgAqi/count);
+    document.getElementById("current-aqi").textContent = avg;
+    const now = new Date().toLocaleTimeString();
+    aqiChart.data.labels.push(now);
+    aqiChart.data.datasets[0].data.push(avg);
+    if (aqiChart.data.labels.length>20) {
+      aqiChart.data.labels.shift();
+      aqiChart.data.datasets[0].data.shift();
+    }
+    aqiChart.update();
+  }
+}
+
+function startUpdates() {
+  setInterval(async ()=>{
+    const data = await fetchData();
+    updateMap(data);
+  },5000);
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  initChart();
+  startUpdates();
+});
+</script>
+</body>
+</html> --> -->
+
+
+
+
+
+<!-- without prediction -->
+
+
+
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AEROGUARD - Air Quality Monitoring</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; background: #f5f7fa; margin: 0; }
+    .container { max-width: 1400px; margin: auto; padding: 20px; }
+    header { background: linear-gradient(135deg,#2c3e50,#3498db); color: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; }
+    .header-content { display: flex; justify-content: space-between; align-items: center; }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo h1 { margin: 0; font-size: 2rem; }
+    .dashboard { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+    .card { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 5px 10px rgba(0,0,0,0.1); margin-bottom:20px; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .map-container { height: 400px; background: #eef6ff; border-radius: 10px; position: relative; }
+    .map-point { position: absolute; width: 22px; height: 22px; border-radius: 50%; transform: translate(-50%,-50%); cursor: pointer; }
+    .good { background: #2ecc71; box-shadow: 0 0 8px #2ecc71; }
+    .moderate { background: #f39c12; box-shadow: 0 0 8px #f39c12; }
+    .poor { background: #e74c3c; box-shadow: 0 0 8px #e74c3c; }
+    .stat { text-align: center; }
+    .stat-value { font-size: 2.5rem; font-weight: bold; color: #3498db; }
+    .chart-container { height: 250px; }
+    .data-grid { display:grid; grid-template-columns:1fr 1fr; gap:15px; margin-top:15px; }
+    .data-item { background:#f8f9fa; padding:10px 15px; border-radius:8px; display:flex; justify-content:space-between; font-size:0.95rem; }
+    .data-value { font-weight:600; }
+    footer { text-align: center; margin: 20px; color: #777; }
+
+    /* Map Popup */
+    .map-popup { display:none; position:fixed; z-index:1001; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.5); justify-content:center; align-items:center; }
+    .popup-content { background:#fff; padding:20px 30px; border-radius:12px; max-width:400px; width:80%; text-align:center; box-shadow:0 5px 20px rgba(0,0,0,0.2); animation:fadeIn 0.3s ease; }
+    .popup-content h3 { margin-bottom:10px; }
+    .popup-content div { margin:6px 0; font-size:0.95rem; }
+    .close-btn { float:right; font-size:1.5rem; cursor:pointer; }
+    @keyframes fadeIn { from {opacity:0; transform:scale(0.9);} to {opacity:1; transform:scale(1);} }
+  </style>
+</head>
+<body>
+<header>
+  <div class="container">
+    <div class="header-content">
+      <div class="logo">
+        <i class="fas fa-leaf fa-2x" style="color:#2ecc71"></i>
+        <h1>AEROGUARD</h1>
+      </div>
+      <div><p><i class="fas fa-map-marker-alt"></i> Smart City District</p></div>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <div class="dashboard"> -->
+    <!-- Map -->
+    <!-- <div class="card">
+      <div class="card-header"><h2><i class="fas fa-map-marked-alt"></i> Air Quality Monitoring Network</h2></div>
+      <div class="map-container" id="map"></div>
+    </div> -->
+
+    <!-- AQI Chart -->
+    <!-- <div class="card">
+      <div class="card-header"><h2><i class="fas fa-lungs"></i> Air Quality Index</h2></div>
+      <div class="stat">
+        <div class="stat-value" id="current-aqi">--</div>
+        <div>Latest AQI (avg)</div>
+      </div>
+      <div class="chart-container"><canvas id="aqiChart"></canvas></div>
+    </div>
+  </div> -->
+
+  <!-- Pollutant Analysis -->
+  <!-- <div class="card">
+    <div class="card-header"><h2><i class="fas fa-skull-crossbones"></i> Pollutant Analysis</h2><i class="fas fa-info-circle"></i></div>
+    <div class="chart-container"><canvas id="pollutantChart"></canvas></div>
+    <div class="data-grid" id="pollutant-data"></div>
+  </div>
+</div> -->
+
+<!-- Map Device Popup -->
+<!-- <div id="mapPopup" class="map-popup">
+  <div class="popup-content">
+    <span class="close-btn" onclick="closeMapPopup()">&times;</span>
+    <h3 id="popup-title">Device</h3>
+    <div id="popup-body"></div>
+  </div>
+</div>
+
+<footer><p>AEROGUARD © 2023 | IoT + Blockchain for Sustainable Cities</p></footer>
+
+<script>
+let aqiChart, pollutantChart;
+
+// Convert MQ135 raw → AQI scale
+function calcAQI(raw) {
+  if (!raw) return 0;
+  return Math.min(300, Math.max(0, Math.round((raw/4095)*300)));
+}
+
+async function fetchData() {
+  try {
+    let res = await fetch('/all');
+    return await res.json();
+  } catch (e) {
+    console.error("Fetch error:", e);
+    return {};
+  }
+}
+
+function initCharts() {
+  const ctx = document.getElementById('aqiChart').getContext('2d');
+  aqiChart = new Chart(ctx, {
+    type: 'line',
+    data: { labels: [], datasets:[{ label:'Average AQI', data:[], borderColor:'#3498db', backgroundColor:'rgba(52,152,219,0.2)', fill:true, tension:0.3 }] },
+    options: { responsive:true, maintainAspectRatio:false, scales:{ y:{beginAtZero:true,max:300} } }
+  });
+
+  const pctx=document.getElementById('pollutantChart').getContext('2d');
+  pollutantChart=new Chart(pctx,{
+    type:'radar',
+    data:{
+      labels:['PM2.5','PM10','NO₂','SO₂','CO','O₃'],
+      datasets:[
+        {label:'Current Level', data:[0,0,0,0,0,0], backgroundColor:'rgba(52,152,219,0.2)', borderColor:'#3498db', pointBackgroundColor:'#3498db'},
+        {label:'Safe Level', data:[50,60,40,20,10,50], backgroundColor:'rgba(46,204,113,0.2)', borderColor:'#2ecc71', pointBackgroundColor:'#2ecc71'}
+      ]
+    },
+    options:{ responsive:true, maintainAspectRatio:false, scales:{ r:{ suggestedMin:0, suggestedMax:120 } } }
+  });
+}
+
+function updateUI(devices) {
+  let avgAqi = 0, count = 0;
+
+  // --- Update Map ---
+  const map = document.getElementById("map");
+  map.innerHTML = "";
+
+  const positions = [
+    { left: "20%", top: "30%" },
+    { left: "50%", top: "50%" },
+    { left: "70%", top: "20%" },
+    { left: "30%", top: "70%" },
+    { left: "80%", top: "60%" }
+  ];
+
+  Object.values(devices).forEach((dev, idx) => {
+    const aqi = calcAQI(dev.mq135_raw);
+    avgAqi += aqi; count++;
+
+    const pt = document.createElement("div");
+    pt.className = "map-point";
+    if (aqi <= 50) pt.classList.add("good");
+    else if (aqi <= 100) pt.classList.add("moderate");
+    else pt.classList.add("poor");
+
+    pt.style.left = positions[idx % positions.length].left;
+    pt.style.top = positions[idx % positions.length].top;
+
+    pt.title = `${dev.id}\nAQI: ${aqi}\nT: ${dev.temperature?.toFixed(1)}°C`;
+
+    // ✅ Clickable map popup
+    pt.onclick = () => showMapPopup(dev);
+
+    map.appendChild(pt);
+  });
+
+  // --- Update AQI Chart ---
+  if (count > 0) {
+    const avg = Math.round(avgAqi / count);
+    document.getElementById("current-aqi").textContent = avg;
+    const now = new Date().toLocaleTimeString();
+    aqiChart.data.labels.push(now);
+    aqiChart.data.datasets[0].data.push(avg);
+    if (aqiChart.data.labels.length > 20) {
+      aqiChart.data.labels.shift();
+      aqiChart.data.datasets[0].data.shift();
+    }
+    aqiChart.update();
+  }
+
+  // --- Update Pollutant Analysis ---
+  if (count > 0) {
+    const dev = Object.values(devices)[0];
+    const pollutants = {
+      "PM2.5": dev.pm25 || 12,
+      "PM10": dev.pm10 || 24,
+      "NO₂": dev.no2 || 18,
+      "SO₂": dev.so2 || 15,
+      "CO": dev.co || 9,
+      "O₃": dev.o3 || 62
+    };
+
+    pollutantChart.data.datasets[0].data = Object.values(pollutants);
+    pollutantChart.update();
+
+    const grid = document.getElementById("pollutant-data");
+    grid.innerHTML = "";
+    Object.entries(pollutants).forEach(([k, v]) => {
+      let unit = (k.includes("PM")) ? "µg/m³" : (k === "CO" ? "ppm" : "ppb");
+      let item = document.createElement("div");
+      item.className = "data-item";
+      item.innerHTML = `<span>${k}</span><span class="data-value">${v} ${unit}</span>`;
+      grid.appendChild(item);
+    });
+  }
+}
+
+// --- Popup functions ---
+function showMapPopup(device) {
+  document.getElementById("popup-title").textContent = `Device: ${device.id}`;
+  document.getElementById("popup-body").innerHTML = `
+    <div><b>PM2.5:</b> ${device.pm25 || "–"} µg/m³</div>
+    <div><b>PM10:</b> ${device.pm10 || "–"} µg/m³</div>
+    <div><b>NO₂:</b> ${device.no2 || "–"} ppb</div>
+    <div><b>SO₂:</b> ${device.so2 || "–"} ppb</div>
+    <div><b>CO:</b> ${device.co || "–"} ppm</div>
+    <div><b>O₃:</b> ${device.o3 || "–"} ppb</div>
+    <div><b>Temp:</b> ${device.temperature || "–"} °C</div>
+    <div><b>Pressure:</b> ${device.pressure || "–"} hPa</div>
+  `;
+  document.getElementById("mapPopup").style.display = "flex";
+}
+function closeMapPopup() { document.getElementById("mapPopup").style.display = "none"; }
+window.onclick = (e) => { if (e.target == document.getElementById("mapPopup")) closeMapPopup(); };
+
+function startUpdates(){ setInterval(async()=>{ const data=await fetchData(); updateUI(data); },5000); }
+
+document.addEventListener('DOMContentLoaded',()=>{ initCharts(); startUpdates(); });
+</script>
+</body>
+</html> -->
+
+
+
+
+
+<!-- 
+                                                    predictions with skulll -->
+
+
+
+
+
+
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AEROGUARD Dashboard</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; background: #f5f7fa; margin:0; }
+    .container { max-width: 1400px; margin:auto; padding:20px; }
+    header { background: linear-gradient(135deg,#2c3e50,#3498db); color:white; padding:20px; border-radius:10px; margin-bottom:20px; }
+    .header-content { display:flex; justify-content:space-between; align-items:center; }
+    .logo { display:flex; align-items:center; gap:10px; }
+    .logo h1 { margin:0; font-size:2rem; }
+    .dashboard { display:grid; grid-template-columns:2fr 1fr; gap:20px; margin-bottom:20px; }
+    .card { background:white; border-radius:10px; padding:20px; box-shadow:0 5px 10px rgba(0,0,0,0.1); margin-bottom:20px; }
+    .card-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+    .map-container { height:350px; background:#eef6ff; border-radius:10px; position:relative; }
+    .map-point { position:absolute; width:22px; height:22px; border-radius:50%; transform:translate(-50%,-50%); cursor:pointer; }
+    .good { background:#2ecc71; box-shadow:0 0 8px #2ecc71; }
+    .moderate { background:#f39c12; box-shadow:0 0 8px #f39c12; }
+    .poor { background:#e74c3c; box-shadow:0 0 8px #e74c3c; }
+    .stat { text-align:center; }
+    .stat-value { font-size:2.5rem; font-weight:bold; color:#3498db; }
+    .chart-container { height:260px; }
+    .data-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:10px; }
+    .data-item { background:#f8f9fa; padding:10px; border-radius:8px; display:flex; justify-content:space-between; }
+    footer { text-align:center; margin:20px; color:#777; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="container">
+    <div class="header-content">
+      <div class="logo">
+        <i class="fas fa-leaf fa-2x" style="color:#2ecc71"></i>
+        <h1>AEROGUARD</h1>
+      </div>
+      <div><p><i class="fas fa-map-marker-alt"></i> Smart City District</p></div>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="dashboard"> -->
+    <!-- Map -->
+    <!-- <div class="card">
+      <div class="card-header"><h2><i class="fas fa-map-marked-alt"></i> Air Quality Monitoring Network</h2></div>
+      <div class="map-container" id="map"></div>
+    </div> -->
+
+    <!-- AQI -->
+    <!-- <div class="card">
+      <div class="card-header"><h2><i class="fas fa-lungs"></i> Air Quality Index</h2></div>
+      <div class="stat"><div class="stat-value" id="current-aqi">--</div><div>Latest AQI (avg)</div></div>
+      <div class="chart-container"><canvas id="aqiChart"></canvas></div>
+    </div>
+  </div> -->
+
+  <!-- Pollutant Analysis -->
+  <!-- <div class="card">
+    <div class="card-header"><h2><i class="fas fa-skull-crossbones"></i> Pollutant Analysis</h2></div>
+    <div class="chart-container"><canvas id="pollutantChart"></canvas></div>
+    <div class="data-grid" id="pollutant-values"></div>
+  </div> -->
+
+  <!-- AI Prediction -->
+  <!-- <div class="card">
+    <div class="card-header"><h2><i class="fas fa-brain"></i> AI Predictions & Source Attribution</h2></div>
+    <div class="chart-container"><canvas id="predictionChart"></canvas></div>
+    <div class="data-grid" id="ai-values"></div>
+  </div>
+
+</div>
+
+<footer><p>AEROGUARD © 2023 | IoT + AI + Blockchain for Sustainable Cities</p></footer>
+
+<script>
+let aqiChart, pollutantChart, predictionChart;
+
+// Convert MQ135 raw → AQI
+function calcAQI(raw) {
+  if (!raw) return 0;
+  return Math.min(300, Math.max(0, Math.round((raw/4095)*300)));
+}
+
+async function fetchData() {
+  try {
+    let res = await fetch('/all');
+    return await res.json();
+  } catch (e) {
+    console.error("Fetch error:", e);
+    return {};
+  }
+}
+
+function initCharts() {
+  // AQI chart
+  const aqiCtx = document.getElementById('aqiChart').getContext('2d');
+  aqiChart = new Chart(aqiCtx, {
+    type: 'line',
+    data: { labels:[], datasets:[{label:'Average AQI',data:[], borderColor:'#3498db', backgroundColor:'rgba(52,152,219,0.2)', fill:true, tension:0.3}] },
+    options: { responsive:true, maintainAspectRatio:false, scales:{ y:{beginAtZero:true, max:300} } }
+  });
+
+  // Pollutant radar
+  const polCtx = document.getElementById('pollutantChart').getContext('2d');
+  pollutantChart = new Chart(polCtx, {
+    type: 'radar',
+    data: { labels:["PM2.5","PM10","NO₂","SO₂","CO","O₃"],
+      datasets:[
+        {label:"Current Level", data:[0,0,0,0,0,0], backgroundColor:"rgba(52,152,219,0.2)", borderColor:"#3498db"},
+        {label:"Safe Level", data:[50,100,40,20,5,60], backgroundColor:"rgba(46,204,113,0.2)", borderColor:"#2ecc71"}
+      ]},
+    options:{ responsive:true, maintainAspectRatio:false, scales:{ r:{suggestedMin:0,suggestedMax:120} } }
+  });
+
+  // Prediction chart
+  const predCtx = document.getElementById('predictionChart').getContext('2d');
+  predictionChart = new Chart(predCtx, {
+    type: 'line',
+    data: { labels:[], datasets:[{label:'Predicted AQI', data:[], borderColor:'#9b59b6', backgroundColor:'rgba(155,89,182,0.2)', fill:true, tension:0.3}] },
+    options: { responsive:true, maintainAspectRatio:false, scales:{ y:{beginAtZero:true, max:300} } }
+  });
+}
+
+function updateDashboard(devices) {
+  const map = document.getElementById('map');
+  map.innerHTML = "";
+  let avgAqi=0,count=0;
+  const positions=[{left:"20%",top:"30%"},{left:"50%",top:"50%"},{left:"70%",top:"20%"},{left:"30%",top:"70%"},{left:"80%",top:"60%"}];
+
+  Object.values(devices).forEach((dev,idx)=>{
+    const aqi = calcAQI(dev.mq135_raw);
+    avgAqi+=aqi; count++;
+
+    const pt=document.createElement("div");
+    pt.className="map-point";
+    if (aqi<=50) pt.classList.add("good");
+    else if (aqi<=100) pt.classList.add("moderate");
+    else pt.classList.add("poor");
+    pt.style.left=positions[idx%positions.length].left;
+    pt.style.top=positions[idx%positions.length].top;
+    pt.title=`${dev.id}\nAQI:${aqi}\nT:${dev.temperature?.toFixed(1)}°C\nP:${dev.pressure?.toFixed(1)} hPa`;
+    map.appendChild(pt);
+
+    // Update pollutant analysis
+    pollutantChart.data.datasets[0].data=[dev.pm25, dev.pm10, dev.no2, dev.so2, dev.co, dev.o3];
+    pollutantChart.update();
+
+    const pv=document.getElementById("pollutant-values");
+    pv.innerHTML=`
+      <div class="data-item"><span>PM2.5</span><span>${dev.pm25} µg/m³</span></div>
+      <div class="data-item"><span>PM10</span><span>${dev.pm10} µg/m³</span></div>
+      <div class="data-item"><span>NO₂</span><span>${dev.no2} ppb</span></div>
+      <div class="data-item"><span>SO₂</span><span>${dev.so2} ppb</span></div>
+      <div class="data-item"><span>CO</span><span>${dev.co} ppm</span></div>
+      <div class="data-item"><span>O₃</span><span>${dev.o3} ppb</span></div>
+    `;
+
+    // AI Prediction (simple linear forecast)
+    const now=new Date().toLocaleTimeString();
+    predictionChart.data.labels.push(now);
+    predictionChart.data.datasets[0].data.push(aqi);
+    if (predictionChart.data.labels.length>10){predictionChart.data.labels.shift(); predictionChart.data.datasets[0].data.shift();}
+    predictionChart.update();
+
+    document.getElementById("ai-values").innerHTML=`
+      <div class="data-item"><span>Top Source</span><span>Vehicle Emissions</span></div>
+      <div class="data-item"><span>Industrial Contribution</span><span>22%</span></div>
+      <div class="data-item"><span>Predicted AQI (30m)</span><span>${Math.round(aqi*1.05)}</span></div>
+      <div class="data-item"><span>Recommendation</span><span>Optimize traffic flow</span></div>
+    `;
+  });
+
+  if(count>0){
+    const avg=Math.round(avgAqi/count);
+    document.getElementById("current-aqi").textContent=avg;
+    const now=new Date().toLocaleTimeString();
+    aqiChart.data.labels.push(now);
+    aqiChart.data.datasets[0].data.push(avg);
+    if (aqiChart.data.labels.length>20){aqiChart.data.labels.shift(); aqiChart.data.datasets[0].data.shift();}
+    aqiChart.update();
+  }
+}
+
+function startUpdates(){
+  setInterval(async()=>{ const data=await fetchData(); updateDashboard(data); },5000);
+}
+
+document.addEventListener("DOMContentLoaded",()=>{ initCharts(); startUpdates(); });
+</script>
+</body>
+</html> -->
+
+
+<!-- besttttttttttttt -->
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AEROGUARD - Smart Air Quality Dashboard</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; background: #f5f7fa; margin: 0; }
+    .container { max-width: 1400px; margin: auto; padding: 20px; }
+    header { background: linear-gradient(135deg,#2c3e50,#3498db); color: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; }
+    .header-content { display: flex; justify-content: space-between; align-items: center; }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo h1 { margin: 0; font-size: 2rem; }
+    .dashboard { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+    .card { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 5px 10px rgba(0,0,0,0.1); margin-bottom: 20px; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .map-container { height: 400px; background: #eef6ff; border-radius: 10px; position: relative; }
+    .map-point { position: absolute; width: 22px; height: 22px; border-radius: 50%; transform: translate(-50%,-50%); cursor: pointer; }
+    .good { background: #2ecc71; box-shadow: 0 0 8px #2ecc71; }
+    .moderate { background: #f39c12; box-shadow: 0 0 8px #f39c12; }
+    .poor { background: #e74c3c; box-shadow: 0 0 8px #e74c3c; }
+    .stat { text-align: center; }
+    .stat-value { font-size: 2.5rem; font-weight: bold; color: #3498db; }
+    .chart-container { height: 250px; }
+    footer { text-align: center; margin: 20px; color: #777; }
+    .pollutant-values { display: grid; grid-template-columns: repeat(3,1fr); gap: 15px; margin-top: 15px; }
+    .pollutant-box { background:#f8f9fa; border-radius:8px; padding:10px; text-align:center; font-size:14px; }
+    .pollutant-box span { display:block; font-weight:bold; font-size:16px; }
+    .ai-values .data-item { display:flex; justify-content:space-between; margin:4px 0; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="container">
+    <div class="header-content">
+      <div class="logo">
+        <i class="fas fa-leaf fa-2x" style="color:#2ecc71"></i>
+        <h1>AEROGUARD</h1>
+      </div>
+      <div><p><i class="fas fa-map-marker-alt"></i> Smart City District</p></div>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <div class="dashboard"> 
+    <!-- Left Side -->
+    <div>
+      <!-- Air Quality Monitoring Network -->
+      <div class="card">
+        <div class="card-header"><h2><i class="fas fa-map-marked-alt"></i> Air Quality Monitoring Network</h2></div>
+        <div class="map-container" id="map"></div>
+      </div>
+
+
+      <!-- Pollutant Analysis -->
+      <div class="card">
+        <div class="card-header"><h2><i class="fas fa-skull-crossbones"></i> Pollutant Analysis</h2></div>
+       <center> <div class="chart-container"><canvas id="pollutantChart"></canvas></div></center>
+        <div class="pollutant-values" id="pollutant-values"></div>
+      </div>
+    </div>
+
+    
+
+    <!-- Right Side -->
+    <div>
+      <!-- AQI -->
+      <div class="card">
+        <div class="card-header"><h2><i class="fas fa-lungs"></i> Air Quality Index</h2></div>
+        <div class="stat">
+          <div class="stat-value" id="current-aqi">--</div>
+          <div>Latest AQI (avg)</div>
+        </div>
+        <div class="chart-container"><canvas id="aqiChart"></canvas></div>
+      </div>
+
+     
+<!-- Health Recommendations -->
+<div class="card">
+  <div class="card-header">
+    <h2><i class="fas fa-heartbeat"></i> Health Recommendations</h2>
+  </div>
+  <div class="recommendations" id="health-recs">
+    <!-- Dynamic content will be injected here -->
+  </div>
+</div>
+
+
+ 
+      <!-- AI Prediction -->
+       <div class="card">
+        <div class="card-header"><h2><i class="fas fa-robot"></i> AI Predictions & Source Attribution</h2></div>
+        <div class="chart-container"><canvas id="predictionChart"></canvas></div>
+        <div class="ai-values" id="ai-values"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer><p>AEROGUARD © 2023 | IoT + AI + Blockchain for Sustainable Cities</p></footer>
+
+<script>
+let aqiChart, pollutantChart, predictionChart;
+
+// AQI calculation (demo from MQ135 raw)
+function calcAQI(raw) {
+  if (!raw) return 0;
+  return Math.min(300, Math.max(0, Math.round((raw/4095)*300)));
+}
+
+async function fetchData() {
+  try {
+    let res = await fetch('/all');
+    return await res.json();
+  } catch(e) {
+    console.error("Fetch error:", e);
+    return {};
+  }
+}
+
+async function fetchPrediction() {
+  try {
+    let res = await fetch('/prediction');
+    return await res.json();
+  } catch(e) {
+    console.error("Prediction fetch error:", e);
+    return {};
+  }
+}
+
+function initCharts() {
+  // AQI Line Chart
+  const ctx1 = document.getElementById('aqiChart').getContext('2d');
+  aqiChart = new Chart(ctx1,{
+    type:'line',
+    data:{labels:[],datasets:[{label:'Average AQI',data:[],borderColor:'#3498db',backgroundColor:'rgba(52,152,219,0.2)',fill:true,tension:0.3}]},
+    options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true,max:300}}}
+  });
+
+  // Pollutant Radar Chart
+  const ctx2 = document.getElementById('pollutantChart').getContext('2d');
+  pollutantChart = new Chart(ctx2,{
+    type:'radar',
+    data:{
+      labels:['PM2.5','PM10','NO₂','SO₂','CO','O₃'],
+      datasets:[
+        {label:'Current Level',data:[0,0,0,0,0,0],backgroundColor:'rgba(52,152,219,0.2)',borderColor:'#3498db',pointBackgroundColor:'#3498db'},
+        {label:'Safe Level',data:[60,100,40,20,10,70],backgroundColor:'rgba(46,204,113,0.2)',borderColor:'#2ecc71',pointBackgroundColor:'#2ecc71'}
+      ]
+    },
+    options:{responsive:true,scales:{r:{beginAtZero:true,max:150}}}
+  });
+
+  // Prediction Chart
+  const ctx3 = document.getElementById('predictionChart').getContext('2d');
+  predictionChart = new Chart(ctx3,{
+    type:'line',
+    data:{labels:["Now","+5m","+15m","+30m"],datasets:[{label:'Predicted AQI',data:[0,0,0,0],borderColor:'#e67e22',backgroundColor:'rgba(230,126,34,0.2)',fill:true,tension:0.3}]},
+    options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true,max:300}}}
+  });
+}
+
+function updateMap(devices){
+  const map=document.getElementById('map');
+  map.innerHTML="";
+  let avgAqi=0,count=0;
+  const positions=[{left:"20%",top:"30%"},{left:"50%",top:"50%"},{left:"70%",top:"20%"},{left:"30%",top:"70%"},{left:"80%",top:"60%"}];
+
+  Object.values(devices).forEach((dev,idx)=>{
+    const aqi=calcAQI(dev.mq135_raw);
+    avgAqi+=aqi; count++;
+    const pt=document.createElement("div");
+    pt.className="map-point";
+    if(aqi<=50) pt.classList.add("good");
+    else if(aqi<=100) pt.classList.add("moderate");
+    else pt.classList.add("poor");
+    pt.style.left=positions[idx%positions.length].left;
+    pt.style.top=positions[idx%positions.length].top;
+    pt.title=`${dev.id}\nAQI:${aqi}\nT:${dev.temperature?.toFixed(1)}°C P:${dev.pressure?.toFixed(1)}hPa`;
+    map.appendChild(pt);
+  });
+
+  if(count>0){
+    const avg=Math.round(avgAqi/count);
+    document.getElementById("current-aqi").textContent=avg;
+    const now=new Date().toLocaleTimeString();
+    aqiChart.data.labels.push(now);
+    aqiChart.data.datasets[0].data.push(avg);
+    if(aqiChart.data.labels.length>20){
+      aqiChart.data.labels.shift();
+      aqiChart.data.datasets[0].data.shift();
+    }
+    aqiChart.update();
+
+
+    updateHealthSection(avg);
+  }
+}
+
+function updatePollutants(devices){
+  const dev=Object.values(devices)[0];
+  if(!dev) return;
+  const vals=[dev.pm25||0,dev.pm10||0,dev.no2||0,dev.so2||0,dev.co||0,dev.o3||0];
+  pollutantChart.data.datasets[0].data=vals;
+  pollutantChart.update();
+
+  const pollutants=["PM2.5","PM10","NO₂","SO₂","CO","O₃"];
+  const units=["µg/m³","µg/m³","ppb","ppb","ppm","ppb"];
+  const cont=document.getElementById("pollutant-values");
+  cont.innerHTML="";
+  vals.forEach((v,i)=>{
+    cont.innerHTML+=`<div class="pollutant-box">${pollutants[i]} <span>${v} ${units[i]}</span></div>`;
+  });
+}
+
+function updateAI(preds){
+  const dev=preds["esp32-1"];
+  if(!dev) return;
+  predictionChart.data.datasets[0].data=[dev.now,dev.future["+5m"],dev.future["+15m"],dev.future["+30m"]];
+  predictionChart.update();
+
+  document.getElementById("ai-values").innerHTML=`
+    <div class="data-item"><span>Predicted AQI (Now)</span><span>${dev.now}</span></div>
+    <div class="data-item"><span>+5 min</span><span>${dev.future["+5m"]}</span></div>
+    <div class="data-item"><span>+15 min</span><span>${dev.future["+15m"]}</span></div>
+    <div class="data-item"><span>+30 min</span><span>${dev.future["+30m"]}</span></div>
+     <div class="data-item"><span>Top Source</span><span>Vehicles</span></div>
+    <div class="data-item"><span>Recommendation</span><span>Optimize traffic flow</span></div>
+  `;
+}
+
+function startUpdates(){
+  setInterval(async()=>{
+    const data=await fetchData();
+    updateMap(data);
+    updatePollutants(data);
+    const preds=await fetchPrediction();
+    updateAI(preds);
+  },5000);
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  initCharts();
+  startUpdates();
+});
+
+
+
+function getHealthRecommendations(aqi) {
+  let recs = [];
+
+  if (aqi <= 50) {
+    recs.push({
+      color: "#3498db",
+      bg: "#e8f4fc",
+      icon: "fas fa-walking",
+      title: "Good for outdoor activities:",
+      text: "Air quality is satisfactory with little health risk"
+    });
+    recs.push({
+      color: "#f39c12",
+      bg: "#fff8e1",
+      icon: "fas fa-tree",
+      title: "Eco-action impact:",
+      text: "Your area has contributed to a 5% pollution reduction this month"
+    });
+  } else if (aqi <= 100) {
+    recs.push({
+      color: "#f39c12",
+      bg: "#fff8e1",
+      icon: "fas fa-exclamation-circle",
+      title: "Moderate air quality:",
+      text: "Sensitive individuals should consider limiting prolonged outdoor exertion"
+    });
+    recs.push({
+      color: "#e67e22",
+      bg: "#fff3e0",
+      icon: "fas fa-leaf",
+      title: "Take eco-action:",
+      text: "Consider carpooling or using public transport to help reduce emissions"
+    });
+  } else {
+    recs.push({
+      color: "#e74c3c",
+      bg: "#ffebee",
+      icon: "fas fa-exclamation-triangle",
+      title: "Unhealthy air quality:",
+      text: "People with respiratory conditions should avoid outdoor activities"
+    });
+    recs.push({
+      color: "#c0392b",
+      bg: "#fdecea",
+      icon: "fas fa-procedures",
+      title: "Health advisory:",
+      text: "General population may begin to experience adverse health effects"
+    });
+  }
+
+  return recs;
+}
+
+function updateHealthSection(aqi) {
+  const container = document.getElementById("health-recs");
+  container.innerHTML = ""; // reset
+
+  const recs = getHealthRecommendations(aqi);
+
+  recs.forEach(r => {
+    const div = document.createElement("div");
+    div.style = `background:${r.bg}; border-left:4px solid ${r.color}; 
+                 padding:12px; margin:8px 0; border-radius:6px; 
+                 display:flex; align-items:flex-start;`;
+    div.innerHTML = `<i class="${r.icon}" style="color:${r.color}; margin-right:10px; font-size:1.2rem;"></i>
+      <div><strong>${r.title}</strong> ${r.text}</div>`;
+    container.appendChild(div);
+  });
+
+
+  let carbonChart;
+
+function initCarbonChart() {
+  const ctx = document.getElementById('carbonChart').getContext('2d');
+  carbonChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ["Jan","Feb","Mar","Apr","May","Jun"],
+      datasets: [{
+        label: "Carbon Credits",
+        data: [15,22,18,25,23,30],
+        backgroundColor: "#2ecc71"
+      }]
+    },
+    options: {
+      responsive:true,
+      maintainAspectRatio:false,
+      scales: {
+        y: { beginAtZero:true, max:40 }
+      }
+    }
+  });
+}
+
+
+
+
+}
+
+</script>
+</body>
+</html>
